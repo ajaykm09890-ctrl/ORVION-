@@ -1,0 +1,726 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             ('email' in request.auth.token) &&
+             request.auth.token.email is string &&
+             request.auth.token.email.lower() == 'manonith22m@gmail.com';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailDocId(id) {
+      return id is string && id.size() >= 5 && id.size() <= 120 && id.matches('^[^/\\s]+@[^/\\s]+\\.[^/\\s]+$');
+    }
+
+    function isNotBanned() {
+      return isSignedIn() && (
+               isAdmin() ||
+               (
+                 ('email' in request.auth.token) &&
+                 request.auth.token.email is string &&
+                 (
+                   !exists(/databases/$(database)/documents/banned_emails/$(request.auth.token.email.lower())) ||
+                   get(/databases/$(database)/documents/banned_emails/$(request.auth.token.email.lower())).data.active == false ||
+                   (
+                     get(/databases/$(database)/documents/banned_emails/$(request.auth.token.email.lower())).data.get('banStage', 'LIFELONG') == 'TEMPORARY' &&
+                     get(/databases/$(database)/documents/banned_emails/$(request.auth.token.email.lower())).data.get('tempBanUntilMillis', 0) <= request.time.toMillis()
+                   )
+                 )
+               )
+             );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSupportedCurrency(data) {
+      return data.regionCode is string && data.regionCode.size() >= 2 && data.regionCode.size() <= 12 &&
+             data.regionCode != 'ALL' &&
+             data.countryName is string && data.countryName.size() >= 2 && data.countryName.size() <= 60 &&
+             data.flag is string && data.flag.size() >= 1 && data.flag.size() <= 16 &&
+             data.currencyCode is string && data.currencyCode.size() >= 3 && data.currencyCode.size() <= 6 &&
+             data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 8 &&
+             data.inrPerUnit is number && data.inrPerUnit > 0 && data.inrPerUnit <= 10000 &&
+             data.decimals is int && data.decimals >= 0 && data.decimals <= 2 &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEmailCurrencyLock(data) {
+      return data.emailKey is string && isValidId(data.emailKey) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userEmail is string && data.userEmail.size() >= 5 && data.userEmail.size() <= 120 &&
+             data.regionCode is string && data.regionCode.size() >= 2 && data.regionCode.size() <= 12 &&
+             data.regionCode != 'ALL' &&
+             data.currencyCode is string && data.currencyCode.size() >= 3 && data.currencyCode.size() <= 6 &&
+             data.locked is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserWalletProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 120)) &&
+             (!('regionCode' in data) || (data.regionCode is string && data.regionCode.size() >= 2 && data.regionCode.size() <= 12)) &&
+             (!('currencyCode' in data) || (data.currencyCode is string && data.currencyCode.size() >= 3 && data.currencyCode.size() <= 6)) &&
+             (!('currencyLocked' in data) || data.currencyLocked is bool) &&
+             data.walletBalanceRupees is int && data.walletBalanceRupees >= 0 && data.walletBalanceRupees <= 10000000 &&
+             data.redeemCount is int && data.redeemCount >= 0 && data.redeemCount <= 100000 &&
+             data.totalRedeemedRupees is int && data.totalRedeemedRupees >= 0 && data.totalRedeemedRupees <= 100000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCatalogItem(data) {
+      return data.itemId is string && isValidId(data.itemId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 120 &&
+             data.category in ['EBOOK', 'APP', 'GAME', 'CLOUD'] &&
+             data.priceRupees is int && data.priceRupees >= 0 && data.priceRupees <= 5000000 &&
+             data.sizeMb is int && data.sizeMb >= 1 && data.sizeMb <= 50000 &&
+             data.latestVersion is string && data.latestVersion.size() >= 1 && data.latestVersion.size() <= 24 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 600 &&
+             data.cloudSupported is bool &&
+             data.cloudCostPerHourRupees is int && data.cloudCostPerHourRupees >= 0 && data.cloudCostPerHourRupees <= 500 &&
+             data.currencyCode is string && data.currencyCode.size() >= 3 && data.currencyCode.size() <= 6 &&
+             data.nativePrice is number && data.nativePrice >= 0 && data.nativePrice <= 5000000 &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidItemReview(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.itemId is string && isValidId(data.itemId) &&
+             data.reviewerName is string && data.reviewerName.size() >= 1 && data.reviewerName.size() <= 60 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRedeemCode(data) {
+      return data.code is string && isValidId(data.code) &&
+             data.amountRupees is int && data.amountRupees >= 1 && data.amountRupees <= 5000000 &&
+             data.nativeAmount is number && data.nativeAmount > 0 && data.nativeAmount <= 5000000 &&
+             data.regionCode is string && data.regionCode.size() >= 2 && data.regionCode.size() <= 12 &&
+             data.regionCode != 'ALL' &&
+             data.currencyCode is string && data.currencyCode.size() >= 3 && data.currencyCode.size() <= 6 &&
+             data.targetEmail is string && data.targetEmail.size() >= 5 && data.targetEmail.size() <= 120 &&
+             data.codeType in ['REDEEM', 'INVITATION'] &&
+             data.requestId is string && data.requestId.size() <= 128 &&
+             data.claimedByEmail is string && data.claimedByEmail.size() <= 120 &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+             data.active is bool &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCodePaymentRequest(data) {
+      return data.requestId is string && isValidId(data.requestId) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userEmail is string && data.userEmail.size() >= 5 && data.userEmail.size() <= 120 &&
+             data.regionCode is string && data.regionCode.size() >= 2 && data.regionCode.size() <= 12 &&
+             data.regionCode != 'ALL' &&
+             data.currencyCode is string && data.currencyCode.size() >= 3 && data.currencyCode.size() <= 6 &&
+             data.nativeAmount is number && data.nativeAmount > 0 && data.nativeAmount <= 5000000 &&
+             data.amountRupees is int && data.amountRupees >= 1 && data.amountRupees <= 5000000 &&
+             data.paymentMethod is string && data.paymentMethod.size() >= 2 && data.paymentMethod.size() <= 60 &&
+             data.paymentReference is string && data.paymentReference.size() >= 3 && data.paymentReference.size() <= 80 &&
+             data.reservationNote is string && data.reservationNote.size() <= 120 &&
+             data.status in ['PAID_PENDING_CODE', 'CODE_SENT', 'REJECTED'] &&
+             data.issuedCode is string && data.issuedCode.size() <= 64 &&
+             data.sentByEmail is string && data.sentByEmail.size() <= 120 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPurchasedItem(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.itemId is string && isValidId(data.itemId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.category in ['EBOOK', 'APP', 'GAME'] &&
+             data.pricePaidRupees is int && data.pricePaidRupees >= 0 && data.pricePaidRupees <= 5000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRedeemedCodeClaim(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.code is string && isValidId(data.code) &&
+             data.amountRupees is int && data.amountRupees >= 1 && data.amountRupees <= 5000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDownloadedItem(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.itemId is string && isValidId(data.itemId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.category in ['EBOOK', 'APP', 'GAME'] &&
+             data.sizeMb is int && data.sizeMb >= 1 && data.sizeMb <= 50000 &&
+             data.subtitle is string && data.subtitle.size() <= 120 &&
+             data.installedVersion is string && data.installedVersion.size() >= 1 && data.installedVersion.size() <= 24 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCloudGameSession(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.gameId is string && isValidId(data.gameId) &&
+             data.gameTitle is string && data.gameTitle.size() >= 1 && data.gameTitle.size() <= 100 &&
+             data.costRupees is int && data.costRupees == 10 &&
+             data.durationMinutes is int && data.durationMinutes == 60 &&
+             data.highScore is int && data.highScore >= 0 && data.highScore <= 10000000 &&
+             data.status in ['ACTIVE', 'ENDED'] &&
+             data.expiresAtMillis is int && data.expiresAtMillis > 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWalletTransaction(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.txType in ['REDEEM_IN', 'REDEEM_OUT', 'CLOUD_PLAY', 'PURCHASE', 'TOP_UP', 'WALLET_RESET'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.codeOrMethod is string && data.codeOrMethod.size() >= 1 && data.codeOrMethod.size() <= 60 &&
+             data.amountRupees is int && data.amountRupees >= 1 && data.amountRupees <= 5000000 &&
+             data.currencyCode is string && data.currencyCode.size() >= 3 && data.currencyCode.size() <= 6 &&
+             data.nativeAmount is number && data.nativeAmount >= 0 && data.nativeAmount <= 5000000 &&
+             data.redeemNumber is int && data.redeemNumber >= 0 && data.redeemNumber <= 100000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSearchHistoryEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.queryText is string && data.queryText.size() >= 1 && data.queryText.size() <= 100 &&
+             data.categoryFilter in ['ALL', 'EBOOK', 'APP', 'GAME', 'CLOUD'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBannedUserRecord(data) {
+      return data.bannedEmail is string && isValidEmailDocId(data.bannedEmail) &&
+             data.bannedEmail != 'manonith22m@gmail.com' &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 240 &&
+             data.banStage in ['WARNING', 'TEMPORARY', 'LIFELONG', 'CLEARED'] &&
+             data.active is bool &&
+             data.warningCount is int && data.warningCount >= 1 && data.warningCount <= 1000 &&
+             data.tempBanCount is int && data.tempBanCount >= 0 && data.tempBanCount <= 1000 &&
+             data.tempBanUntilMillis is int && data.tempBanUntilMillis >= 0 &&
+             data.bannedByEmail == 'manonith22m@gmail.com' &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time &&
+             (
+               (data.banStage == 'WARNING' && data.active == false && data.tempBanUntilMillis == 0) ||
+               (data.banStage == 'TEMPORARY' && data.active == true && data.tempBanCount >= 1 && data.tempBanUntilMillis > 0) ||
+               (data.banStage == 'LIFELONG' && data.active == true && data.tempBanCount >= 1 && data.tempBanUntilMillis == 0) ||
+               (data.banStage == 'CLEARED' && data.active == false && data.tempBanUntilMillis == 0)
+             );
+    }
+
+    // Banned & warned user emails managed exclusively by manonith22m@gmail.com
+    // Escalation order enforced: WARNING -> TEMPORARY -> LIFELONG
+    match /banned_emails/{bannedEmail} {
+      allow get: if isValidEmailDocId(bannedEmail) &&
+                    (
+                      isAdmin() ||
+                      (
+                        isSignedIn() &&
+                        ('email' in request.auth.token) &&
+                        request.auth.token.email is string &&
+                        request.auth.token.email_verified == true &&
+                        request.auth.token.email.lower() == bannedEmail
+                      )
+                    );
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+                       isValidEmailDocId(bannedEmail) &&
+                       bannedEmail != 'manonith22m@gmail.com' &&
+                       incoming().bannedEmail == bannedEmail &&
+                       incoming().banStage == 'WARNING' &&
+                       incoming().active == false &&
+                       incoming().warningCount >= 1 &&
+                       incoming().tempBanCount == 0 &&
+                       incoming().tempBanUntilMillis == 0 &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['bannedEmail', 'reason', 'banStage', 'active', 'warningCount', 'tempBanCount', 'tempBanUntilMillis', 'bannedByEmail', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['bannedEmail', 'reason', 'banStage', 'active', 'warningCount', 'tempBanCount', 'tempBanUntilMillis', 'bannedByEmail', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       isValidBannedUserRecord(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidEmailDocId(bannedEmail) &&
+                       isValidBannedUserRecord(incoming()) &&
+                       incoming().bannedEmail == existing().bannedEmail &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['reason', 'banStage', 'active', 'warningCount', 'tempBanCount', 'tempBanUntilMillis', 'updatedAt']) &&
+                       (
+                         (
+                           incoming().banStage == 'WARNING' &&
+                           incoming().warningCount >= existing().get('warningCount', 0) &&
+                           incoming().tempBanCount == existing().get('tempBanCount', 0)
+                         ) ||
+                         (
+                           incoming().banStage == 'TEMPORARY' &&
+                           existing().get('warningCount', 0) >= 1 &&
+                           incoming().tempBanCount == existing().get('tempBanCount', 0) + 1 &&
+                           incoming().tempBanUntilMillis > request.time.toMillis()
+                         ) ||
+                         (
+                           incoming().banStage == 'LIFELONG' &&
+                           existing().get('tempBanCount', 0) >= 1
+                         ) ||
+                         (
+                           incoming().banStage == 'CLEARED' &&
+                           incoming().warningCount == existing().get('warningCount', 0) &&
+                           incoming().tempBanCount == existing().get('tempBanCount', 0)
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidEmailDocId(bannedEmail);
+    }
+
+    // Countries & currencies added exclusively by manonith22m@gmail.com
+    match /supported_currencies/{regionCode} {
+      allow get: if isNotBanned() && isValidId(regionCode);
+      allow list: if isNotBanned();
+
+      allow create: if isAdmin() &&
+                       isValidId(regionCode) &&
+                       incoming().regionCode == regionCode &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['regionCode', 'countryName', 'flag', 'currencyCode', 'symbol', 'inrPerUnit', 'decimals', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['regionCode', 'countryName', 'flag', 'currencyCode', 'symbol', 'inrPerUnit', 'decimals', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       isValidSupportedCurrency(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(regionCode) &&
+                       isValidSupportedCurrency(incoming()) &&
+                       incoming().regionCode == existing().regionCode &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['countryName', 'flag', 'currencyCode', 'symbol', 'inrPerUnit', 'decimals', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(regionCode);
+    }
+
+    // Admin-published catalog items (apps, games, ebooks, cloud games)
+    match /catalog_items/{itemId} {
+      allow get: if isNotBanned() && isValidId(itemId);
+      allow list: if isNotBanned();
+
+      allow create: if isAdmin() &&
+                       isValidId(itemId) &&
+                       incoming().itemId == itemId &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['itemId', 'title', 'subtitle', 'category', 'priceRupees', 'sizeMb', 'latestVersion', 'description', 'cloudSupported', 'cloudCostPerHourRupees', 'currencyCode', 'nativePrice', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['itemId', 'title', 'subtitle', 'category', 'priceRupees', 'sizeMb', 'latestVersion', 'description', 'cloudSupported', 'cloudCostPerHourRupees', 'currencyCode', 'nativePrice', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       isValidCatalogItem(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(itemId) &&
+                       isValidCatalogItem(incoming()) &&
+                       incoming().itemId == existing().itemId &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'priceRupees', 'sizeMb', 'latestVersion', 'description', 'cloudSupported', 'cloudCostPerHourRupees', 'currencyCode', 'nativePrice', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(itemId);
+
+      // Reviews: readable by all unbanned signed-in users; writable ONLY after downloading/purchasing the item
+      match /reviews/{reviewerUid} {
+        allow get: if isNotBanned() && isValidId(reviewerUid);
+        allow list: if isNotBanned();
+
+        allow create: if isNotBanned() &&
+                         isOwner(reviewerUid) &&
+                         isValidId(reviewerUid) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().itemId == itemId &&
+                         incoming().keys().hasAll(['userId', 'itemId', 'reviewerName', 'rating', 'comment', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'itemId', 'reviewerName', 'rating', 'comment', 'createdAt', 'updatedAt']) &&
+                         isValidItemReview(incoming()) &&
+                         (
+                           exists(/databases/$(database)/documents/users/$(request.auth.uid)/downloads/$(itemId)) ||
+                           exists(/databases/$(database)/documents/users/$(request.auth.uid)/purchases/$(itemId))
+                         );
+
+        allow update: if isNotBanned() &&
+                         isOwner(reviewerUid) &&
+                         isValidId(reviewerUid) &&
+                         isValidItemReview(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().itemId == existing().itemId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['reviewerName', 'rating', 'comment', 'updatedAt']) &&
+                         (
+                           exists(/databases/$(database)/documents/users/$(request.auth.uid)/downloads/$(itemId)) ||
+                           exists(/databases/$(database)/documents/users/$(request.auth.uid)/purchases/$(itemId))
+                         );
+
+        allow delete: if ((isNotBanned() && isOwner(reviewerUid)) || isAdmin()) && isValidId(reviewerUid);
+      }
+    }
+
+    // Redeemable & reservation invitation codes:
+    // - ONLY manonith22m@gmail.com can create or manage codes
+    // - Each code is locked to ONE country + its currency + ONE specific recipient email
+    // - ONLY the recipient email (or admin) can read or claim that code
+    match /redeem_codes/{codeId} {
+      allow get: if isValidId(codeId) &&
+                    (
+                      isAdmin() ||
+                      (isNotBanned() &&
+                       request.auth.token.email_verified == true &&
+                       ('email' in request.auth.token) &&
+                       request.auth.token.email is string &&
+                       resource.data.targetEmail == request.auth.token.email.lower())
+                    );
+      allow list: if isAdmin() ||
+                     (isNotBanned() &&
+                      request.auth.token.email_verified == true &&
+                      ('email' in request.auth.token) &&
+                      request.auth.token.email is string &&
+                      resource.data.targetEmail == request.auth.token.email.lower());
+
+      allow create: if isAdmin() &&
+                       isValidId(codeId) &&
+                       incoming().code == codeId &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().claimedByEmail == '' &&
+                       incoming().keys().hasAll(['code', 'amountRupees', 'nativeAmount', 'regionCode', 'currencyCode', 'targetEmail', 'codeType', 'requestId', 'claimedByEmail', 'label', 'active', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['code', 'amountRupees', 'nativeAmount', 'regionCode', 'currencyCode', 'targetEmail', 'codeType', 'requestId', 'claimedByEmail', 'label', 'active', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       isValidRedeemCode(incoming());
+
+      allow update: if isValidId(codeId) &&
+                       isValidRedeemCode(incoming()) &&
+                       incoming().code == existing().code &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['amountRupees', 'nativeAmount', 'regionCode', 'currencyCode', 'targetEmail', 'codeType', 'requestId', 'label', 'active', 'updatedAt'])
+                         ) ||
+                         (
+                           isNotBanned() &&
+                           request.auth.token.email_verified == true &&
+                           ('email' in request.auth.token) &&
+                           request.auth.token.email is string &&
+                           existing().targetEmail == request.auth.token.email.lower() &&
+                           existing().active == true &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['active', 'claimedByEmail', 'updatedAt']) &&
+                           incoming().active == false &&
+                           incoming().claimedByEmail == request.auth.token.email.lower()
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(codeId);
+    }
+
+    // Paid requests for redeem / reservation invitation codes:
+    // - Users submit paid request in their country's currency
+    // - ONLY manonith22m@gmail.com can inspect all requests & automatically issue/send codes
+    match /code_payment_requests/{requestId} {
+      allow get: if isValidId(requestId) &&
+                    (isAdmin() || (isNotBanned() && resource.data.userId == request.auth.uid));
+      allow list: if isAdmin() || (isNotBanned() && resource.data.userId == request.auth.uid);
+
+      allow create: if isNotBanned() &&
+                       request.auth.token.email_verified == true &&
+                       ('email' in request.auth.token) &&
+                       request.auth.token.email is string &&
+                       isValidId(requestId) &&
+                       incoming().requestId == requestId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().userEmail == request.auth.token.email.lower() &&
+                       incoming().status == 'PAID_PENDING_CODE' &&
+                       incoming().issuedCode == '' &&
+                       incoming().sentByEmail == '' &&
+                       incoming().keys().hasAll(['requestId', 'userId', 'userEmail', 'regionCode', 'currencyCode', 'nativeAmount', 'amountRupees', 'paymentMethod', 'paymentReference', 'reservationNote', 'status', 'issuedCode', 'sentByEmail', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['requestId', 'userId', 'userEmail', 'regionCode', 'currencyCode', 'nativeAmount', 'amountRupees', 'paymentMethod', 'paymentReference', 'reservationNote', 'status', 'issuedCode', 'sentByEmail', 'createdAt', 'updatedAt']) &&
+                       isValidCodePaymentRequest(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(requestId) &&
+                       isValidCodePaymentRequest(incoming()) &&
+                       incoming().requestId == existing().requestId &&
+                       incoming().userId == existing().userId &&
+                       incoming().userEmail == existing().userEmail &&
+                       incoming().regionCode == existing().regionCode &&
+                       incoming().currencyCode == existing().currencyCode &&
+                       incoming().nativeAmount == existing().nativeAmount &&
+                       incoming().amountRupees == existing().amountRupees &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'issuedCode', 'sentByEmail', 'updatedAt']) &&
+                       (incoming().status != 'CODE_SENT' || (incoming().issuedCode.size() >= 3 && incoming().sentByEmail == 'manonith22m@gmail.com'));
+
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // Lifetime currency lock per verified user email (cannot switch currency unless wallet money is deleted/wiped)
+    match /email_currency_locks/{emailKey} {
+      allow get: if isNotBanned() &&
+                    request.auth.token.email_verified == true &&
+                    ('email' in request.auth.token) &&
+                    request.auth.token.email is string &&
+                    isValidId(emailKey) &&
+                    (resource == null || resource.data.userEmail == request.auth.token.email.lower());
+      allow list: if isNotBanned() &&
+                     request.auth.token.email_verified == true &&
+                     ('email' in request.auth.token) &&
+                     request.auth.token.email is string &&
+                     resource.data.userEmail == request.auth.token.email.lower();
+
+      allow create: if isNotBanned() &&
+                       request.auth.token.email_verified == true &&
+                       ('email' in request.auth.token) &&
+                       request.auth.token.email is string &&
+                       isValidId(emailKey) &&
+                       incoming().emailKey == emailKey &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().userEmail == request.auth.token.email.lower() &&
+                       incoming().locked == true &&
+                       incoming().keys().hasAll(['emailKey', 'userId', 'userEmail', 'regionCode', 'currencyCode', 'locked', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['emailKey', 'userId', 'userEmail', 'regionCode', 'currencyCode', 'locked', 'createdAt', 'updatedAt']) &&
+                       isValidEmailCurrencyLock(incoming());
+
+      allow update: if false;
+
+      allow delete: if isNotBanned() &&
+                       request.auth.token.email_verified == true &&
+                       ('email' in request.auth.token) &&
+                       request.auth.token.email is string &&
+                       isValidId(emailKey) &&
+                       resource.data.userEmail == request.auth.token.email.lower();
+    }
+
+    match /users/{userId} {
+      allow get: if (isAdmin() || (isNotBanned() && isOwner(userId))) && isValidId(userId);
+      allow list: if isAdmin() || (isNotBanned() && isOwner(userId));
+
+      allow create: if isNotBanned() &&
+                       isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'userEmail', 'regionCode', 'currencyCode', 'currencyLocked', 'walletBalanceRupees', 'redeemCount', 'totalRedeemedRupees', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'userEmail', 'regionCode', 'currencyCode', 'currencyLocked', 'walletBalanceRupees', 'redeemCount', 'totalRedeemedRupees', 'createdAt', 'updatedAt']) &&
+                       incoming().walletBalanceRupees <= 100 &&
+                       incoming().redeemCount == 0 &&
+                       incoming().totalRedeemedRupees == 0 &&
+                       isValidUserWalletProfile(incoming());
+
+      allow update: if isNotBanned() &&
+                       isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserWalletProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Redeem email-bound code or cashout, incrementing redeemCount by 1
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['walletBalanceRupees', 'redeemCount', 'totalRedeemedRupees', 'updatedAt']) &&
+                           incoming().redeemCount == existing().redeemCount + 1 &&
+                           incoming().totalRedeemedRupees > existing().totalRedeemedRupees
+                         ) ||
+                         // Action 2: Charge 10 rupees for 1-hour cloud game session
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['walletBalanceRupees', 'updatedAt']) &&
+                           incoming().walletBalanceRupees == existing().walletBalanceRupees - 10
+                         ) ||
+                         // Action 3: Spend wallet balance on paid app, game, or ebook
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['walletBalanceRupees', 'updatedAt']) &&
+                           incoming().walletBalanceRupees < existing().walletBalanceRupees &&
+                           incoming().walletBalanceRupees >= 0
+                         ) ||
+                         // Action 4: Add regional currency funds directly into user's email wallet
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['walletBalanceRupees', 'updatedAt']) &&
+                           incoming().walletBalanceRupees > existing().walletBalanceRupees &&
+                           incoming().walletBalanceRupees <= existing().walletBalanceRupees + 500000
+                         ) ||
+                         // Action 5: Select & lock lifetime currency for this email (ONLY allowed when not already locked)
+                         (
+                           existing().get('currencyLocked', false) == false &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'regionCode', 'currencyCode', 'currencyLocked', 'userEmail', 'updatedAt'])
+                         ) ||
+                         // Action 6: Delete / reset email wallet (wipes ALL wallet money to 0 so user can select a new currency)
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['walletBalanceRupees', 'currencyLocked', 'regionCode', 'currencyCode', 'updatedAt']) &&
+                           incoming().walletBalanceRupees == 0 &&
+                           incoming().currencyLocked == false
+                         )
+                       );
+
+      allow delete: if isNotBanned() && isOwner(userId) && isValidId(userId);
+
+      match /purchases/{itemId} {
+        allow get: if isNotBanned() && isOwner(userId) && isValidId(itemId);
+        allow list: if isNotBanned() && isOwner(userId);
+
+        allow create: if isNotBanned() &&
+                         isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().itemId == itemId &&
+                         incoming().keys().hasAll(['userId', 'itemId', 'title', 'category', 'pricePaidRupees', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'itemId', 'title', 'category', 'pricePaidRupees', 'createdAt', 'updatedAt']) &&
+                         isValidPurchasedItem(incoming());
+
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      match /redeemed_codes/{codeId} {
+        allow get: if isNotBanned() && isOwner(userId) && isValidId(codeId);
+        allow list: if isNotBanned() && isOwner(userId);
+
+        allow create: if isNotBanned() &&
+                         isOwner(userId) &&
+                         isValidId(codeId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().code == codeId &&
+                         incoming().keys().hasAll(['userId', 'code', 'amountRupees', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'code', 'amountRupees', 'createdAt', 'updatedAt']) &&
+                         isValidRedeemedCodeClaim(incoming());
+
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      match /downloads/{itemId} {
+        allow get: if isNotBanned() && isOwner(userId) && isValidId(itemId);
+        allow list: if isNotBanned() && isOwner(userId);
+
+        allow create: if isNotBanned() &&
+                         isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().itemId == itemId &&
+                         incoming().keys().hasAll(['userId', 'itemId', 'title', 'category', 'sizeMb', 'subtitle', 'installedVersion', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'itemId', 'title', 'category', 'sizeMb', 'subtitle', 'installedVersion', 'createdAt', 'updatedAt']) &&
+                         isValidDownloadedItem(incoming());
+
+        allow update: if isNotBanned() &&
+                         isOwner(userId) &&
+                         isValidId(itemId) &&
+                         isValidDownloadedItem(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().itemId == existing().itemId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt', 'sizeMb', 'title', 'subtitle', 'installedVersion']);
+
+        allow delete: if isNotBanned() && isOwner(userId) && isValidId(itemId);
+      }
+
+      match /cloud_sessions/{sessionId} {
+        allow get: if isNotBanned() && isOwner(userId) && isValidId(sessionId);
+        allow list: if isNotBanned() && isOwner(userId);
+
+        allow create: if isNotBanned() &&
+                         isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().status == 'ACTIVE' &&
+                         incoming().highScore == 0 &&
+                         incoming().keys().hasAll(['userId', 'gameId', 'gameTitle', 'costRupees', 'durationMinutes', 'highScore', 'status', 'expiresAtMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'gameId', 'gameTitle', 'costRupees', 'durationMinutes', 'highScore', 'status', 'expiresAtMillis', 'createdAt', 'updatedAt']) &&
+                         isValidCloudGameSession(incoming());
+
+        allow update: if isNotBanned() &&
+                         isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         isValidCloudGameSession(incoming()) &&
+                         existing().status != 'ENDED' &&
+                         incoming().userId == existing().userId &&
+                         incoming().gameId == existing().gameId &&
+                         incoming().costRupees == existing().costRupees &&
+                         incoming().durationMinutes == existing().durationMinutes &&
+                         incoming().expiresAtMillis == existing().expiresAtMillis &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           (
+                             incoming().diff(existing()).affectedKeys().hasOnly(['highScore', 'updatedAt']) &&
+                             incoming().highScore >= existing().highScore
+                           ) ||
+                           (
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'highScore', 'updatedAt']) &&
+                             incoming().status == 'ENDED' &&
+                             incoming().highScore >= existing().highScore
+                           )
+                         );
+
+        allow delete: if isNotBanned() && isOwner(userId) && isValidId(sessionId);
+      }
+
+      match /wallet_transactions/{txId} {
+        allow get: if isNotBanned() && isOwner(userId) && isValidId(txId);
+        allow list: if isNotBanned() && isOwner(userId);
+
+        allow create: if isNotBanned() &&
+                         isOwner(userId) &&
+                         isValidId(txId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'txType', 'title', 'codeOrMethod', 'amountRupees', 'currencyCode', 'nativeAmount', 'redeemNumber', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'txType', 'title', 'codeOrMethod', 'amountRupees', 'currencyCode', 'nativeAmount', 'redeemNumber', 'createdAt', 'updatedAt']) &&
+                         isValidWalletTransaction(incoming());
+
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      match /search_history/{historyId} {
+        allow get: if isNotBanned() && isOwner(userId) && isValidId(historyId);
+        allow list: if isNotBanned() && isOwner(userId);
+
+        allow create: if isNotBanned() &&
+                         isOwner(userId) &&
+                         isValidId(historyId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'queryText', 'categoryFilter', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'queryText', 'categoryFilter', 'createdAt', 'updatedAt']) &&
+                         isValidSearchHistoryEntry(incoming());
+
+        allow update: if isNotBanned() &&
+                         isOwner(userId) &&
+                         isValidId(historyId) &&
+                         isValidSearchHistoryEntry(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['queryText', 'categoryFilter', 'updatedAt']);
+
+        allow delete: if isNotBanned() && isOwner(userId) && isValidId(historyId);
+      }
+    }
+  }
+}

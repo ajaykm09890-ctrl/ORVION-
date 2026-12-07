@@ -1,0 +1,456 @@
+{
+  "entities": {
+    "UserWalletProfile": {
+      "title": "UserWalletProfile",
+      "description": "Authenticated user wallet balance, redeem counter, region, currency, and email profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "regionCode": { "type": "string" },
+        "currencyCode": { "type": "string" },
+        "currencyLocked": { "type": "boolean" },
+        "walletBalanceRupees": { "type": "integer" },
+        "redeemCount": { "type": "integer" },
+        "totalRedeemedRupees": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "userEmail",
+        "regionCode",
+        "currencyCode",
+        "currencyLocked",
+        "walletBalanceRupees",
+        "redeemCount",
+        "totalRedeemedRupees",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmailCurrencyLock": {
+      "title": "EmailCurrencyLock",
+      "description": "Lifetime currency lock per verified user email until wallet deletion and balance wipe.",
+      "type": "object",
+      "properties": {
+        "emailKey": { "type": "string" },
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "regionCode": { "type": "string" },
+        "currencyCode": { "type": "string" },
+        "locked": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "emailKey",
+        "userId",
+        "userEmail",
+        "regionCode",
+        "currencyCode",
+        "locked",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportedCurrencyRecord": {
+      "title": "SupportedCurrencyRecord",
+      "description": "Country and currency configuration added exclusively by manonith22m@gmail.com.",
+      "type": "object",
+      "properties": {
+        "regionCode": { "type": "string" },
+        "countryName": { "type": "string" },
+        "flag": { "type": "string" },
+        "currencyCode": { "type": "string" },
+        "symbol": { "type": "string" },
+        "inrPerUnit": { "type": "number" },
+        "decimals": { "type": "integer" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "regionCode",
+        "countryName",
+        "flag",
+        "currencyCode",
+        "symbol",
+        "inrPerUnit",
+        "decimals",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CatalogItemRecord": {
+      "title": "CatalogItemRecord",
+      "description": "Store item (ebook, app, game, or cloud game) published exclusively by manonith22m@gmail.com.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "category": { "type": "string", "enum": ["EBOOK", "APP", "GAME", "CLOUD"] },
+        "priceRupees": { "type": "integer" },
+        "sizeMb": { "type": "integer" },
+        "latestVersion": { "type": "string" },
+        "description": { "type": "string" },
+        "cloudSupported": { "type": "boolean" },
+        "cloudCostPerHourRupees": { "type": "integer" },
+        "currencyCode": { "type": "string" },
+        "nativePrice": { "type": "number" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "itemId",
+        "title",
+        "subtitle",
+        "category",
+        "priceRupees",
+        "sizeMb",
+        "latestVersion",
+        "description",
+        "cloudSupported",
+        "cloudCostPerHourRupees",
+        "currencyCode",
+        "nativePrice",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ItemReview": {
+      "title": "ItemReview",
+      "description": "User rating and review added after downloading an item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "itemId": { "type": "string" },
+        "reviewerName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "itemId",
+        "reviewerName",
+        "rating",
+        "comment",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RedeemCodeRecord": {
+      "title": "RedeemCodeRecord",
+      "description": "Country-specific, currency-locked, email-bound redeemable or reservation invitation code created exclusively by manonith22m@gmail.com.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "amountRupees": { "type": "integer" },
+        "nativeAmount": { "type": "number" },
+        "regionCode": { "type": "string" },
+        "currencyCode": { "type": "string" },
+        "targetEmail": { "type": "string" },
+        "codeType": { "type": "string", "enum": ["REDEEM", "INVITATION"] },
+        "requestId": { "type": "string" },
+        "claimedByEmail": { "type": "string" },
+        "label": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "code",
+        "amountRupees",
+        "nativeAmount",
+        "regionCode",
+        "currencyCode",
+        "targetEmail",
+        "codeType",
+        "requestId",
+        "claimedByEmail",
+        "label",
+        "active",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CodePaymentRequest": {
+      "title": "CodePaymentRequest",
+      "description": "User payment submission requesting a country-locked, email-bound redeem/invitation code issued only by manonith22m@gmail.com.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "regionCode": { "type": "string" },
+        "currencyCode": { "type": "string" },
+        "nativeAmount": { "type": "number" },
+        "amountRupees": { "type": "integer" },
+        "paymentMethod": { "type": "string" },
+        "paymentReference": { "type": "string" },
+        "reservationNote": { "type": "string" },
+        "status": { "type": "string", "enum": ["PAID_PENDING_CODE", "CODE_SENT", "REJECTED"] },
+        "issuedCode": { "type": "string" },
+        "sentByEmail": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "requestId",
+        "userId",
+        "userEmail",
+        "regionCode",
+        "currencyCode",
+        "nativeAmount",
+        "amountRupees",
+        "paymentMethod",
+        "paymentReference",
+        "reservationNote",
+        "status",
+        "issuedCode",
+        "sentByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PurchasedItem": {
+      "title": "PurchasedItem",
+      "description": "Permanent record of a paid ebook, app, or game purchased with wallet balance.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "itemId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["EBOOK", "APP", "GAME"] },
+        "pricePaidRupees": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "itemId",
+        "title",
+        "category",
+        "pricePaidRupees",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RedeemedCodeClaim": {
+      "title": "RedeemedCodeClaim",
+      "description": "Tracks codes already redeemed by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "code": { "type": "string" },
+        "amountRupees": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "code", "amountRupees", "createdAt", "updatedAt"]
+    },
+    "DownloadedItem": {
+      "title": "DownloadedItem",
+      "description": "An ebook, app, or game currently installed in the user's library.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "itemId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["EBOOK", "APP", "GAME"] },
+        "sizeMb": { "type": "integer" },
+        "subtitle": { "type": "string" },
+        "installedVersion": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "itemId",
+        "title",
+        "category",
+        "sizeMb",
+        "subtitle",
+        "installedVersion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudGameSession": {
+      "title": "CloudGameSession",
+      "description": "A 1-hour (60-minute) cloud game pass purchased for 10 rupees.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "gameId": { "type": "string" },
+        "gameTitle": { "type": "string" },
+        "costRupees": { "type": "integer" },
+        "durationMinutes": { "type": "integer" },
+        "highScore": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "ENDED"] },
+        "expiresAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "gameId",
+        "gameTitle",
+        "costRupees",
+        "durationMinutes",
+        "highScore",
+        "status",
+        "expiresAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Immutable ledger entry for wallet redemptions, item purchases, and cloud play.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "txType": { "type": "string", "enum": ["REDEEM_IN", "REDEEM_OUT", "CLOUD_PLAY", "PURCHASE", "TOP_UP", "WALLET_RESET"] },
+        "title": { "type": "string" },
+        "codeOrMethod": { "type": "string" },
+        "amountRupees": { "type": "integer" },
+        "currencyCode": { "type": "string" },
+        "nativeAmount": { "type": "number" },
+        "redeemNumber": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "txType",
+        "title",
+        "codeOrMethod",
+        "amountRupees",
+        "currencyCode",
+        "nativeAmount",
+        "redeemNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SearchHistoryEntry": {
+      "title": "SearchHistoryEntry",
+      "description": "Saved search query that can be individually removed or cleared completely.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "queryText": { "type": "string" },
+        "categoryFilter": { "type": "string", "enum": ["ALL", "EBOOK", "APP", "GAME", "CLOUD"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "queryText",
+        "categoryFilter",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BannedUserRecord": {
+      "title": "BannedUserRecord",
+      "description": "Email moderation record (Warning -> Temporary Ban -> Lifelong Ban) managed exclusively by manonith22m@gmail.com.",
+      "type": "object",
+      "properties": {
+        "bannedEmail": { "type": "string" },
+        "reason": { "type": "string" },
+        "banStage": { "type": "string", "enum": ["WARNING", "TEMPORARY", "LIFELONG", "CLEARED"] },
+        "active": { "type": "boolean" },
+        "warningCount": { "type": "integer" },
+        "tempBanCount": { "type": "integer" },
+        "tempBanUntilMillis": { "type": "integer" },
+        "bannedByEmail": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bannedEmail",
+        "reason",
+        "banStage",
+        "active",
+        "warningCount",
+        "tempBanCount",
+        "tempBanUntilMillis",
+        "bannedByEmail",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/banned_emails/{bannedEmail}": {
+      "schema": { "$ref": "#/entities/BannedUserRecord" },
+      "description": "User emails banned exclusively by manonith22m@gmail.com."
+    },
+    "/supported_currencies/{regionCode}": {
+      "schema": { "$ref": "#/entities/SupportedCurrencyRecord" },
+      "description": "Country and currency entries added exclusively by manonith22m@gmail.com."
+    },
+    "/catalog_items/{itemId}": {
+      "schema": { "$ref": "#/entities/CatalogItemRecord" },
+      "description": "Admin-published ebooks, apps, games, and cloud games."
+    },
+    "/catalog_items/{itemId}/reviews/{reviewerUid}": {
+      "schema": { "$ref": "#/entities/ItemReview" },
+      "description": "Ratings and reviews written by users who downloaded the item."
+    },
+    "/redeem_codes/{codeId}": {
+      "schema": { "$ref": "#/entities/RedeemCodeRecord" },
+      "description": "Country-locked, currency-matched, email-bound redeemable and reservation invitation codes created exclusively by manonith22m@gmail.com."
+    },
+    "/code_payment_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/CodePaymentRequest" },
+      "description": "Paid redeem-code and reservation invitation requests processed exclusively by manonith22m@gmail.com."
+    },
+    "/email_currency_locks/{emailKey}": {
+      "schema": { "$ref": "#/entities/EmailCurrencyLock" },
+      "description": "Persistent lifetime currency lock per email; deleted only when wallet money is wiped."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWalletProfile" },
+      "description": "User wallet balance, redeem count, and profile."
+    },
+    "/users/{userId}/purchases/{itemId}": {
+      "schema": { "$ref": "#/entities/PurchasedItem" },
+      "description": "Owned paid items so re-downloading never asks to pay again."
+    },
+    "/users/{userId}/redeemed_codes/{codeId}": {
+      "schema": { "$ref": "#/entities/RedeemedCodeClaim" },
+      "description": "Codes already redeemed by this user."
+    },
+    "/users/{userId}/downloads/{itemId}": {
+      "schema": { "$ref": "#/entities/DownloadedItem" },
+      "description": "Installed ebooks, apps, and games with version tracking."
+    },
+    "/users/{userId}/cloud_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/CloudGameSession" },
+      "description": "1-hour ₹10 cloud gaming sessions for the user."
+    },
+    "/users/{userId}/wallet_transactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "Wallet redemption, purchase, and cloud play transaction history."
+    },
+    "/users/{userId}/search_history/{historyId}": {
+      "schema": { "$ref": "#/entities/SearchHistoryEntry" },
+      "description": "Search history entries supporting full clear or single removal."
+    }
+  }
+}

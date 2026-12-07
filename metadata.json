@@ -1,0 +1,6 @@
+{
+  "name": "ORVION",
+  "description": "Download ebooks, apps, and games, play cloud games for ₹10/hr, track your wallet and redeem count, and manage your search history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

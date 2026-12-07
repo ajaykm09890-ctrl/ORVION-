@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">ORVION</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="auth_subtitle_tagline">Ebooks • Apps • Games • Cloud Arcade</string>
+    <string name="auth_welcome_title">Your Digital Store &amp; Cloud Arcade</string>
+    <string name="auth_welcome_body">Download ebooks, apps, and games, stream cloud games in your country currency, track your wallet redeem count, and manage your search history.</string>
+    <string name="cd_orvion_logo">ORVION app logo</string>
+    <string name="cd_cloud_arena_hero">Cloud gaming arena hero artwork</string>
+    <string name="cd_ebook_collection">Digital ebook library artwork</string>
+    <string name="cd_cyber_arcade">Cyber arcade game world artwork</string>
+    <string name="cd_wallet_vault">ORVION wallet and redeem vault artwork</string>
+    <string name="cd_search_button">Search catalog and history</string>
+    <string name="cd_clear_search_history">Clear all search history</string>
+    <string name="cd_sign_out">Sign out of Google account</string>
+    <string name="cd_close">Close screen</string>
+    <string name="clear_search_history">Clear Search History</string>
+</resources>
